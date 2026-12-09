@@ -1,0 +1,7 @@
+=== org.mpris.MediaPlayer2.chromium.instance25794
+owner pid: 25794  comm: ardia  exe: /usr/lib/ardia/ardia
+(<'Ardia'>,)
+(<'Playing'>,)
+(<{'mpris:artUrl': <'file:///tmp/.org.chromium.Chromium.gQZoWj'>, 'mpris:length': <int64 255141000>, 'mpris:trackid': <objectpath '/org/chromium/MediaPlayer2/TrackList/Track88C441D80BABA0E0B69A41F99E69F513'>, 'xesam:album': <''>, 'xesam:artist': <['T-Series']>, 'xesam:title': <'Hum Nashe Mein Toh Nahin (Lyrical) Bhool Bhulaiyaa 2 | Kartik Kiara | Pritam Amitabh B Arijit Tulsi'>}>,)
+artUrl: file:///tmp/.org.chromium.Chromium.gQZoWj
+-rw------- 1 jayant-parashar jayant-parashar 26140 Dec  9 01:33 /tmp/.org.chromium.Chromium.gQZoWj

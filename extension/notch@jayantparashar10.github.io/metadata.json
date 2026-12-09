@@ -1,0 +1,6 @@
+{
+  "uuid": "notch@jayantparashar10.github.io",
+  "name": "Notch",
+  "description": "A drop-down notch under the clock.",
+  "shell-version": ["50"]
+}

@@ -1,0 +1,31 @@
+# ~/.config/notch/config.toml
+# Every setting is optional; the values below are the defaults.
+# notchd reloads the file when it is saved. A broken file is reported in
+# `journalctl --user -u notchd` and the previous settings stay in use.
+
+[widgets]
+# Shown top to bottom. Leave a widget out to hide it.
+order = ["media", "agents", "stats", "calendar", "docker"]
+
+[glow]
+claude = "#FF8A3D"
+codex = "#3D8BFF"
+error = "#FF3B30"
+pulse_seconds = 2.4
+approval_pulse_seconds = 0.8
+
+[poll]
+stats_open_seconds = 1
+stats_closed_seconds = 5
+docker_seconds = 2
+
+[approval]
+# How long the notch waits for Allow or Deny before the terminal prompt takes over.
+timeout_seconds = 30
+
+# Artwork for players that send none. First match wins. `player` is matched
+# against the player's name (for example "Ardia") and its bus name.
+# [[artwork_fallback]]
+# player = "chromium|chrome|firefox"
+# title = "(?i)netflix"
+# image = "~/.config/notch/art/netflix.png"

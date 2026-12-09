@@ -1,0 +1,9 @@
+[package]
+name = "notch-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+zbus = { workspace = true, features = ["proxy"] }

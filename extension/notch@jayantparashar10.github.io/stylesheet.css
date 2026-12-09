@@ -1,0 +1,278 @@
+.notch-panel {
+  width: 420px;
+}
+
+.notch-background {
+  background-color: #000;
+  border-radius: 0 0 24px 24px;
+}
+
+.notch-content {
+  padding: 16px 20px;
+  spacing: 14px;
+  color: #fff;
+}
+
+.notch-media {
+  spacing: 16px;
+}
+
+.notch-media-art {
+  width: 104px;
+  height: 104px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.08);
+  background-size: cover;
+}
+
+.notch-media-art StIcon {
+  icon-size: 40px;
+}
+
+.notch-media-info {
+  spacing: 4px;
+}
+
+.notch-media-title {
+  font-weight: bold;
+}
+
+.notch-media-artist {
+  font-size: 0.9em;
+}
+
+.notch-media-track {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background-color: rgba(128, 128, 128, 0.35);
+}
+
+.notch-media-fill {
+  height: 4px;
+  border-radius: 2px;
+  background-color: -st-accent-color;
+}
+
+.notch-media-controls {
+  spacing: 8px;
+  margin-top: 6px;
+}
+
+.notch-media-button {
+  padding: 6px;
+  border-radius: 99px;
+}
+
+.notch-media-button:hover {
+  background-color: rgba(128, 128, 128, 0.3);
+}
+
+.notch-media-button StIcon {
+  icon-size: 16px;
+}
+
+.notch-media-bars {
+  spacing: 3px;
+  height: 18px;
+}
+
+.notch-media-bar {
+  width: 3px;
+  border-radius: 2px;
+  background-color: -st-accent-color;
+}
+
+.notch-stats {
+  spacing: 6px;
+}
+
+.notch-stats-cores {
+  height: 14px;
+  spacing: 2px;
+}
+
+.notch-stats-core {
+  border-radius: 1px;
+  background-color: rgba(128, 128, 128, 0.6);
+}
+
+.notch-stats-columns {
+  spacing: 4px;
+}
+
+.notch-stats-name,
+.notch-stats-detail {
+  font-size: 0.75em;
+}
+
+.notch-stats-value {
+  font-weight: bold;
+  font-size: 0.95em;
+}
+
+.notch-glow-line {
+  width: 160px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+}
+
+.notch-glow-border {
+  border: 2px solid transparent;
+  border-top-width: 0;
+  border-radius: 0 0 24px 24px;
+}
+
+.notch-agents {
+  spacing: 6px;
+}
+
+.notch-agent {
+  spacing: 8px;
+}
+
+.notch-agent-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.notch-agent-project {
+  font-weight: bold;
+}
+
+.notch-agent-state {
+  font-size: 0.9em;
+}
+
+.notch-calendar {
+  spacing: 4px;
+}
+
+.notch-calendar-event {
+  spacing: 10px;
+}
+
+.notch-calendar-when {
+  min-width: 112px;
+  font-size: 0.9em;
+}
+
+.notch-docker {
+  spacing: 4px;
+}
+
+.notch-docker-row {
+  spacing: 8px;
+}
+
+.notch-docker-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: rgba(128, 128, 128, 0.8);
+}
+
+.notch-docker-dot.running {
+  background-color: #2ec27e;
+}
+
+.notch-docker-name {
+  font-weight: bold;
+}
+
+.notch-docker-detail,
+.notch-docker-cpu {
+  font-size: 0.85em;
+}
+
+.notch-agents-widget {
+  spacing: 10px;
+}
+
+.notch-approvals {
+  spacing: 8px;
+}
+
+.notch-approval {
+  spacing: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: rgba(128, 128, 128, 0.18);
+}
+
+.notch-approval-title {
+  font-weight: bold;
+}
+
+.notch-approval-scroll {
+  max-height: 220px;
+}
+
+.notch-approval-body {
+  font-size: 0.9em;
+}
+
+.notch-approval-buttons {
+  spacing: 8px;
+  margin-top: 4px;
+}
+
+.notch-approval-button {
+  padding: 4px 14px;
+  border-radius: 99px;
+  background-color: rgba(128, 128, 128, 0.3);
+}
+
+.notch-approval-button:hover {
+  background-color: rgba(128, 128, 128, 0.45);
+}
+
+.notch-approval-button.allow {
+  background-color: -st-accent-color;
+  color: #fff;
+}
+
+.notch-calendar-header {
+  spacing: 8px;
+}
+
+.notch-calendar-today {
+  font-weight: bold;
+}
+
+.notch-calendar-events {
+  spacing: 4px;
+}
+
+.notch-month {
+  spacing: 4px;
+  padding-top: 4px;
+}
+
+.notch-month-title {
+  font-weight: bold;
+}
+
+.notch-month-day {
+  width: 36px;
+  padding: 4px 0;
+  border-radius: 99px;
+  text-align: center;
+  font-size: 0.9em;
+}
+
+.notch-month-day.weekday {
+  font-size: 0.8em;
+  font-weight: bold;
+}
+
+.notch-month-day.has-events {
+  font-weight: bold;
+  text-decoration: underline;
+}
+
+.notch-month-day.today {
+  background-color: -st-accent-color;
+  color: #fff;
+}

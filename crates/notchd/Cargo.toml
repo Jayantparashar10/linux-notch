@@ -1,0 +1,25 @@
+[package]
+name = "notchd"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+notch-core.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+zbus = { workspace = true, features = ["service"] }
+futures-util = { version = "0.3", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+kmeans_colors = { version = "0.7", default-features = false, features = ["palette_color"] }
+palette = { version = "0.7", default-features = false, features = ["std"] }
+regex = "1"
+serde.workspace = true
+toml = "1.2"
+ureq = "3"
+url = "2"
+nvml-wrapper = "0.13"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "network", "disk", "component"] }
+bollard = "0.22"
+notify = "9"
+pulldown-cmark = { version = "0.13", default-features = false }
