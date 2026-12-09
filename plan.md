@@ -326,7 +326,7 @@ Done when:
 - [ ] A fresh Ubuntu 26.04 install works using only the README
 - [ ] The extension passes your own line-by-line review
 
-Status (2026-12-09): `packaging/build-deb.sh` builds `dist/linux-notch_0.1.0_amd64.deb` (notchd, notchctl, the systemd user unit, README and example config; depends on libc6 >= 2.43 and libgcc-s1). In a clean `ubuntu:26.04` container it installed with apt, notchd started with no errors and no GPU, Docker or players, and `notchctl status` and `glow test` worked. The extension zip from `gnome-extensions pack` matches the source tree. README written with two screenshots made from test data. Not done, by decision: no git repository, no GitHub publishing, no extensions.gnome.org submission. Still open: the licence (Cargo.toml says GPL-3.0-or-later as a placeholder), a full desktop install from the README on a fresh machine, and the user's line-by-line review of the extension.
+Status (2026-12-09): `packaging/build-deb.sh` builds `dist/linux-notch_0.1.0_amd64.deb` (notchd, notchctl, the systemd user unit, README and example config; depends on libc6 >= 2.43 and libgcc-s1). In a clean `ubuntu:26.04` container it installed with apt, notchd started with no errors and no GPU, Docker or players, and `notchctl status` and `glow test` worked. The extension zip from `gnome-extensions pack` matches the source tree. README written with two screenshots made from test data. The code is on GitHub (github.com/Jayantparashar10/linux-notch) since 2026-12-09; no extensions.gnome.org submission, by decision. Still open: the licence (Cargo.toml says GPL-3.0-or-later as a placeholder), a full desktop install from the README on a fresh machine, and the user's line-by-line review of the extension.
 
 ## Risks and mitigations
 
