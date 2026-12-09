@@ -281,3 +281,60 @@
   padding: 8px 0;
   text-align: center;
 }
+
+.notch-settings-button {
+  margin: 8px 10px;
+  padding: 5px;
+  border-radius: 99px;
+}
+
+.notch-settings-button:hover {
+  background-color: rgba(128, 128, 128, 0.3);
+}
+
+.notch-settings-button StIcon {
+  icon-size: 14px;
+}
+
+.notch-settings {
+  spacing: 12px;
+}
+
+.notch-tabs {
+  spacing: 6px;
+}
+
+.notch-tab {
+  padding: 4px 12px;
+  border-radius: 99px;
+}
+
+.notch-tab:hover {
+  background-color: rgba(128, 128, 128, 0.2);
+}
+
+.notch-tab:checked {
+  background-color: rgba(128, 128, 128, 0.35);
+  font-weight: bold;
+}
+
+.notch-settings-page {
+  spacing: 8px;
+}
+
+.notch-settings-title {
+  font-weight: bold;
+  font-size: 1.1em;
+}
+
+.notch-settings-row {
+  spacing: 12px;
+}
+
+.notch-settings-buttons {
+  spacing: 8px;
+}
+
+.notch-link {
+  text-decoration: underline;
+}

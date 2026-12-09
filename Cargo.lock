@@ -943,6 +943,7 @@ dependencies = [
  "palette",
  "pulldown-cmark",
  "regex",
+ "semver",
  "serde",
  "serde_json",
  "sysinfo",

@@ -1,0 +1,60 @@
+# Publishes a signed release when a version tag is pushed:
+#   git tag v0.2.1 && git push origin v0.2.1
+# The tag must match the version in Cargo.toml and metadata.json. Installed copies of
+# Linux Notch pick the release up within a day.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   MINISIGN_SECRET_KEY  the contents of ~/.minisign/minisign.key
+#   MINISIGN_PASSWORD    that key's password
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign zip
+          rustup update stable
+          rustup default stable
+
+      - name: Check the tag matches the version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml" >&2
+            exit 1
+          fi
+
+      - name: Test, build and sign
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          key="$RUNNER_TEMP/minisign.key"
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key"
+          MINISIGN_KEY_FILE="$key" packaging/release.sh
+          rm -f "$key"
+
+      - name: Build the .deb
+        run: packaging/build-deb.sh
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/linux-notch-x86_64-linux.tar.gz \
+            dist/linux-notch-x86_64-linux.tar.gz.minisig \
+            dist/linux-notch_*_amd64.deb \
+            --title "$GITHUB_REF_NAME" --generate-notes

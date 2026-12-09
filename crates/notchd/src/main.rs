@@ -7,6 +7,7 @@ mod media;
 mod mpris;
 mod palette;
 mod stats;
+mod update;
 
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +22,7 @@ use crate::config::Config;
 use crate::docker::DockerIface;
 use crate::media::MediaIface;
 use crate::stats::StatsIface;
+use crate::update::UpdateIface;
 
 #[derive(Default)]
 pub struct State {
@@ -113,6 +115,7 @@ async fn main() -> zbus::Result<()> {
         refresh: docker_refresh.clone(),
     };
     server.at(OBJECT_PATH, docker).await?;
+    server.at(OBJECT_PATH, UpdateIface::default()).await?;
 
     // Claim the name only once the objects exist, and never take it from a running notchd.
     let reply = service

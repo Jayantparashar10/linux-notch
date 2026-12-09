@@ -7,6 +7,7 @@ import {AgentsWidget} from './widgets/agents.js';
 import {CalendarWidget} from './widgets/calendar.js';
 import {DockerWidget} from './widgets/docker.js';
 import {MediaWidget} from './widgets/media.js';
+import {SettingsView} from './widgets/settings.js';
 import {StatsWidget} from './widgets/stats.js';
 
 export default class NotchExtension extends Extension {
@@ -18,7 +19,7 @@ export default class NotchExtension extends Extension {
             stats: new StatsWidget(this._service),
             calendar: new CalendarWidget(),
             docker: new DockerWidget(this._service),
-        });
+        }, new SettingsView(this._service, this.metadata));
         this._glow = new Glow(this._service, this._notch);
     }
 

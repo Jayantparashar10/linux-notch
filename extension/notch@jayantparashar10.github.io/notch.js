@@ -12,7 +12,7 @@ const PALETTE_FADE_MS = 400;
 
 // Emits 'open-changed' when it starts opening or closing.
 export class Notch extends EventEmitter {
-    constructor(service, widgets) {
+    constructor(service, widgets, settings) {
         super();
         this._service = service;
         this._isOpen = false;
@@ -45,6 +45,22 @@ export class Notch extends EventEmitter {
             style_class: 'notch-notice',
             text: 'Notch was updated: log out and back in to finish.\nIf this stays, run notchctl update.',
         });
+        this._settings = settings;
+        this._compatible = true;
+        this._showingSettings = false;
+        this._gear = new St.Button({
+            style_class: 'notch-settings-button',
+            child: new St.Icon({icon_name: 'emblem-system-symbolic'}),
+            x_expand: true,
+            y_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            y_align: Clutter.ActorAlign.START,
+        });
+        this._gear.connect('clicked', () => {
+            this._showingSettings = !this._showingSettings;
+            this._refresh();
+        });
+        this._panel.add_child(this._gear);
         // Below the top bar, so the panel slides out from behind it.
         Main.layoutManager.addChrome(this._panel);
         Main.layoutManager.uiGroup.set_child_below_sibling(this._panel, Main.layoutManager.panelBox);
@@ -84,19 +100,27 @@ export class Notch extends EventEmitter {
     // Shows the named widgets in this order; the others are taken out of the panel.
     _setOrder(order) {
         this._order = order;
-        this._content.remove_all_children();
-        for (const name of order) {
-            if (this._widgets[name])
-                this._content.add_child(this._widgets[name]);
-        }
+        this._refresh();
     }
 
     _setCompatible(compatible) {
-        if (compatible) {
-            this._setOrder(this._order);
-        } else {
-            this._content.remove_all_children();
+        this._compatible = compatible;
+        this._refresh();
+    }
+
+    // The panel shows one of: the "log out" notice, the settings, or the widgets.
+    _refresh() {
+        this._content.remove_all_children();
+        this._gear.visible = this._compatible;
+        if (!this._compatible) {
             this._content.add_child(this._notice);
+        } else if (this._showingSettings) {
+            this._content.add_child(this._settings);
+        } else {
+            for (const name of this._order) {
+                if (this._widgets[name])
+                    this._content.add_child(this._widgets[name]);
+            }
         }
     }
 
@@ -178,7 +202,14 @@ export class Notch extends EventEmitter {
             translation_y: -this._panel.height,
             duration: ANIMATION_MS,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            onComplete: () => this._panel.hide(),
+            onComplete: () => {
+                this._panel.hide();
+                // The next time the notch opens it shows the widgets again.
+                if (this._showingSettings) {
+                    this._showingSettings = false;
+                    this._refresh();
+                }
+            },
         });
         this.emit('open-changed');
     }
@@ -202,6 +233,7 @@ export class Notch extends EventEmitter {
         for (const widget of Object.values(this._widgets))
             widget.destroy();
         this._notice.destroy();
+        this._settings.destroy();
         this._panel.destroy();
     }
 }

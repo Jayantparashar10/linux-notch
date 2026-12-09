@@ -4,7 +4,7 @@ import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
 const BUS_NAME = 'io.github.jayantparashar10.Notch';
 // Must equal notch_core::CONTRACT in the notchd this extension was built with.
-const CONTRACT = 1;
+const CONTRACT = 2;
 const OBJECT_PATH = '/io/github/jayantparashar10/Notch';
 
 const CONTROL_XML = `
@@ -59,6 +59,23 @@ const AGENTS_XML = `
   </interface>
 </node>`;
 
+const UPDATE_XML = `
+<node>
+  <interface name="io.github.jayantparashar10.Notch.Update">
+    <method name="GetStatus">
+      <arg type="s" name="json" direction="out"/>
+    </method>
+    <method name="SetAutomatic">
+      <arg type="b" name="on" direction="in"/>
+    </method>
+    <method name="CheckNow"/>
+    <method name="InstallNow"/>
+    <signal name="UpdateChanged">
+      <arg type="s" name="json"/>
+    </signal>
+  </interface>
+</node>`;
+
 const DOCKER_XML = `
 <node>
   <interface name="io.github.jayantparashar10.Notch.Docker">
@@ -78,7 +95,7 @@ const DOCKER_XML = `
 </node>`;
 
 // Emits 'compatible-changed' (false while notchd and this extension disagree on the contract),
-// 'ui-changed', 'media-changed', 'palette-changed', 'stats-changed', 'agents-changed'
+// 'update-changed', 'ui-changed', 'media-changed', 'palette-changed', 'stats-changed', 'agents-changed'
 // and 'docker-changed' with the parsed JSON. All but 'ui-changed' get null when notchd stops.
 export class NotchService extends EventEmitter {
     constructor() {
@@ -90,6 +107,7 @@ export class NotchService extends EventEmitter {
         this._stats = null;
         this._agents = null;
         this._docker = null;
+        this._update = null;
         this._cancellable = new Gio.Cancellable();
 
         const flags = Gio.DBusProxyFlags.DO_NOT_LOAD_PROPERTIES | Gio.DBusProxyFlags.DO_NOT_AUTO_START;
@@ -98,18 +116,21 @@ export class NotchService extends EventEmitter {
         const StatsProxy = Gio.DBusProxy.makeProxyWrapper(STATS_XML);
         const AgentsProxy = Gio.DBusProxy.makeProxyWrapper(AGENTS_XML);
         const DockerProxy = Gio.DBusProxy.makeProxyWrapper(DOCKER_XML);
+        const UpdateProxy = Gio.DBusProxy.makeProxyWrapper(UPDATE_XML);
         Promise.all([
             ControlProxy.newAsync(Gio.DBus.session, BUS_NAME, OBJECT_PATH, this._cancellable, flags),
             MediaProxy.newAsync(Gio.DBus.session, BUS_NAME, OBJECT_PATH, this._cancellable, flags),
             StatsProxy.newAsync(Gio.DBus.session, BUS_NAME, OBJECT_PATH, this._cancellable, flags),
             AgentsProxy.newAsync(Gio.DBus.session, BUS_NAME, OBJECT_PATH, this._cancellable, flags),
             DockerProxy.newAsync(Gio.DBus.session, BUS_NAME, OBJECT_PATH, this._cancellable, flags),
-        ]).then(([control, media, stats, agents, docker]) => {
+            UpdateProxy.newAsync(Gio.DBus.session, BUS_NAME, OBJECT_PATH, this._cancellable, flags),
+        ]).then(([control, media, stats, agents, docker, update]) => {
             this._control = control;
             this._media = media;
             this._stats = stats;
             this._agents = agents;
             this._docker = docker;
+            this._update = update;
             // Data from a notchd built for a different contract is not passed on.
             const relay = (proxy, signal, event) => proxy.connectSignal(signal, (p, sender, [json]) => {
                 if (this._compatible)
@@ -121,6 +142,7 @@ export class NotchService extends EventEmitter {
             this._statsUpdatedId = relay(stats, 'StatsUpdated', 'stats-changed');
             this._agentsChangedId = relay(agents, 'AgentsChanged', 'agents-changed');
             this._containersChangedId = relay(docker, 'ContainersChanged', 'docker-changed');
+            this._updateChangedId = relay(update, 'UpdateChanged', 'update-changed');
             // notchd started or restarted: send it our state and read its state.
             control.connectObject('notify::g-name-owner', () => this._sync(), this);
             this._sync();
@@ -166,6 +188,43 @@ export class NotchService extends EventEmitter {
         this._docker?.RestartAsync(id).catch(() => {});
     }
 
+    // The App Update tab's status, or null when notchd cannot be asked.
+    async getUpdateStatus() {
+        if (!this._update?.g_name_owner || !this._compatible)
+            return null;
+        try {
+            const [json] = await this._update.GetStatusAsync();
+            return JSON.parse(json);
+        } catch {
+            return null;
+        }
+    }
+
+    // These resolve when notchd has acted, and reject with notchd's message when it cannot.
+    setAutomaticUpdates(on) {
+        return this._callUpdate('SetAutomaticAsync', on);
+    }
+
+    checkForUpdates() {
+        return this._callUpdate('CheckNowAsync');
+    }
+
+    installUpdate() {
+        return this._callUpdate('InstallNowAsync');
+    }
+
+    async _callUpdate(method, ...args) {
+        if (!this._update?.g_name_owner)
+            throw new Error('The notch service is not running');
+        try {
+            await this._update[method](...args);
+        } catch (e) {
+            // Keep notchd's own message, without the D-Bus error name in front of it.
+            Gio.DBusError.strip_remote_error(e);
+            throw e;
+        }
+    }
+
     async _sync() {
         if (!this._control.g_name_owner) {
             this.emit('media-changed', null);
@@ -206,10 +265,12 @@ export class NotchService extends EventEmitter {
         this._stats?.disconnectSignal(this._statsUpdatedId);
         this._agents?.disconnectSignal(this._agentsChangedId);
         this._docker?.disconnectSignal(this._containersChangedId);
+        this._update?.disconnectSignal(this._updateChangedId);
         this._control = null;
         this._media = null;
         this._stats = null;
         this._agents = null;
         this._docker = null;
+        this._update = null;
     }
 }

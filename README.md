@@ -43,7 +43,7 @@ This downloads the latest release, checks its signature and installs everything 
 
 Once a day, `notch-update.timer` runs `notchctl update`. It asks GitHub for the latest release and, if it is newer, downloads it, checks its signature against the key built into `notchctl` and installs it. The service restarts at once; a new extension loads at your next login, and until then the notch asks you to log out and back in. A release that is not signed with the Linux Notch key is refused, and nothing is changed.
 
-Update now with `notchctl update`. Turn automatic updates off with `systemctl --user disable --now notch-update.timer`.
+Update now with `notchctl update`, or from the notch: the gear icon in its top-right corner opens Settings, where the App Update tab shows the installed and latest versions, checks or installs on request, and turns automatic updates on or off (the same as `systemctl --user enable|disable --now notch-update.timer`). The About tab shows the versions of the display and the service.
 
 ### Building from source
 
@@ -136,7 +136,10 @@ Extension changes need a restart of the nested shell. `dev/fake-player.js` provi
 
 ## Making a release
 
-`packaging/release.sh` runs the tests, builds `dist/linux-notch-x86_64-linux.tar.gz` and signs it with the release key (minisign asks for its password). Publish it as a GitHub release named after the version, for example `v0.2.0`, with the tarball and its `.minisig`. Installed copies pick it up within a day.
+1. Set the new version in `Cargo.toml` (`[workspace.package] version`) and in `extension/notch@jayantparashar10.github.io/metadata.json` (`version-name`), and commit.
+2. Push a tag for it: `git tag v0.2.1 && git push origin v0.2.1`.
+
+The Release workflow (`.github/workflows/release.yml`) then runs the tests, builds the release tarball and the .deb, signs the tarball and publishes a GitHub release. Installed copies pick it up within a day. It needs two repository secrets: `MINISIGN_SECRET_KEY`, the contents of the minisign secret key file, and `MINISIGN_PASSWORD`, its password. `packaging/release.sh` does the same build and signing on your own computer.
 
 ## Licence
 

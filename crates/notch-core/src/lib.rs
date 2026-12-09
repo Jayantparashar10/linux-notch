@@ -9,7 +9,7 @@ pub const OBJECT_PATH: &str = "/io/github/jayantparashar10/Notch";
 /// Raised whenever a JSON shape or D-Bus method changes. The extension compares it with its own
 /// copy (`CONTRACT` in dbus.js) and waits for the next login when they differ, which happens
 /// between an update and that login.
-pub const CONTRACT: u32 = 1;
+pub const CONTRACT: u32 = 2;
 
 /// Returned as JSON by `Control.GetSnapshot`.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -159,6 +159,36 @@ pub struct Gpu {
     pub mem_total: u64,
     pub temp_c: Option<f32>,
 }
+
+/// The result of the last update check, written by `notchctl update` to
+/// `~/.local/share/linux-notch/update-check.json` and read by notchd.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateCheck {
+    /// Seconds since the Unix epoch.
+    pub checked_at: u64,
+    /// The newest published version, when the check succeeded.
+    pub latest: Option<String>,
+    pub error: Option<String>,
+}
+
+/// What the App Update tab shows. Returned as JSON by `Update.GetStatus` and sent by
+/// `Update.UpdateChanged`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct UpdateStatus {
+    /// The running notchd.
+    pub version: String,
+    pub latest: Option<String>,
+    pub update_available: bool,
+    /// Whether the daily update timer is on; `None` when installed from the linux-notch
+    /// package, which apt updates instead.
+    pub automatic: Option<bool>,
+    /// "checking" or "installing" while that runs.
+    pub busy: Option<String>,
+    pub checked_at: Option<u64>,
+    pub error: Option<String>,
+}
+
+pub const UPDATE_CHECK_FILE: &str = ".local/share/linux-notch/update-check.json";
 
 #[proxy(
     interface = "io.github.jayantparashar10.Notch.Control",

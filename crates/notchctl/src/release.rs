@@ -169,7 +169,11 @@ pub fn latest_tag() -> Result<String, String> {
         .header("User-Agent", "notchctl")
         .header("Accept", "application/vnd.github+json")
         .call()
-        .map_err(|e| format!("cannot reach GitHub: {e}"))?;
+        .map_err(|e| match e {
+            // GitHub answers 404 for the latest release of a repository that has none.
+            ureq::Error::StatusCode(404) => "no release has been published yet".to_owned(),
+            e => format!("cannot reach GitHub: {e}"),
+        })?;
     let text = response
         .body_mut()
         .read_to_string()

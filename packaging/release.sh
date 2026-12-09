@@ -1,12 +1,18 @@
 #!/bin/sh
 # Builds dist/linux-notch-x86_64-linux.tar.gz for a GitHub release and signs it with the
-# release key; minisign asks for the key's password. Publishing is a separate step.
+# release key. Locally minisign asks for the key's password. The release workflow instead
+# sets MINISIGN_KEY_FILE and MINISIGN_PASSWORD from repository secrets.
 set -eu
 umask 022
 cd "$(dirname "$0")/.."
 
 version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
 asset=linux-notch-x86_64-linux.tar.gz
+extension=extension/notch@jayantparashar10.github.io
+grep -q "\"version-name\": \"$version\"" "$extension/metadata.json" || {
+    echo "metadata.json version-name must be $version, as in Cargo.toml" >&2
+    exit 1
+}
 [ -z "$(git status --porcelain)" ] || echo "warning: the working tree has uncommitted changes" >&2
 
 cargo test --locked -q
@@ -20,16 +26,17 @@ install -Dm755 target/release/notchctl "$dir/bin/notchctl"
 for unit in notchd.service notch-update.service notch-update.timer; do
     install -Dm644 "packaging/systemd/$unit" "$dir/systemd/$unit"
 done
-gnome-extensions pack extension/notch@jayantparashar10.github.io --force --out-dir="$dir" \
-    --extra-source=dbus.js --extra-source=notch.js --extra-source=glow.js --extra-source=widgets
+(cd "$extension" && zip -qr "$dir/notch@jayantparashar10.github.io.shell-extension.zip" .)
 echo "$version" > "$dir/VERSION"
 
 mkdir -p dist
 tar -C "$stage" --owner=0 --group=0 -czf "dist/$asset" linux-notch
-minisign -Sm "dist/$asset" -t "linux-notch $version"
+if [ -n "${MINISIGN_KEY_FILE:-}" ]; then
+    printf '%s\n' "${MINISIGN_PASSWORD:-}" |
+        minisign -S -s "$MINISIGN_KEY_FILE" -m "dist/$asset" -t "linux-notch $version"
+else
+    minisign -Sm "dist/$asset" -t "linux-notch $version"
+fi
 minisign -Vm "dist/$asset" -P "$(sed -n 2p minisign.pub)" >/dev/null
 
-echo
-echo "Release v$version is in dist/ and signed. To publish it:"
-echo "  git tag v$version && git push origin v$version"
-echo "  gh release create v$version dist/$asset dist/$asset.minisig --title v$version --notes '...'"
+echo "Release v$version is in dist/ and signed with the key in minisign.pub."

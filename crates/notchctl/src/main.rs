@@ -11,7 +11,7 @@ use notch_core::{AgentsProxy, BUS_NAME, ControlProxy, OBJECT_PATH};
 use zbus::{Connection, MatchRule, MessageStream, message};
 
 const USAGE: &str = "usage: notchctl status | watch | hook <claude|codex> | install-hooks | glow test <claude|codex>
-       notchctl install <linux-notch-x86_64-linux.tar.gz> | update | --version";
+       notchctl install <linux-notch-x86_64-linux.tar.gz> | update [--check] | --version";
 const HOOK_TIMEOUT: Duration = Duration::from_secs(2);
 /// notchd ends a request after the configured timeout; this only guards against a stuck notchd.
 const APPROVAL_GUARD: Duration = Duration::from_secs(15 * 60);
@@ -30,7 +30,8 @@ async fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         ["install", tarball] => return report(install_file(Path::new(tarball))),
-        ["update"] => return report(update()),
+        ["update"] => return report(update(true)),
+        ["update", "--check"] => return report(update(false)),
         ["hook", source @ ("claude" | "codex")] => {
             hook(source).await;
             Ok(())
@@ -125,15 +126,26 @@ fn install_file(tarball: &Path) -> Result<(), String> {
     install_release(&read(tarball)?, &signature)
 }
 
-/// Installs the newest GitHub release if it is newer than this notchctl.
-fn update() -> Result<(), String> {
+/// Checks GitHub for a newer release and, when `install` is set, installs it. Every check is
+/// recorded for the notch's App Update tab.
+fn update(install: bool) -> Result<(), String> {
     let current =
         semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("the crate version is valid");
-    let tag = release::latest_tag()?;
-    let latest = release::tag_version(&tag)
-        .ok_or_else(|| format!("release tag {tag:?} is not a version"))?;
+    let check = release::latest_tag().and_then(|tag| {
+        let version = release::tag_version(&tag)
+            .ok_or_else(|| format!("release tag {tag:?} is not a version"))?;
+        Ok((tag, version))
+    });
+    record_check(&check);
+    let (tag, latest) = check?;
     if latest <= current {
         println!("Linux Notch {current} is up to date.");
+        return Ok(());
+    }
+    if !install {
+        println!(
+            "Linux Notch {latest} is available (installed: {current}). Install it with: notchctl update"
+        );
         return Ok(());
     }
     println!("Updating Linux Notch {current} to {latest}.");
@@ -143,6 +155,26 @@ fn update() -> Result<(), String> {
         &format!("{}.minisig", release::ASSET),
     ))?;
     install_release(&tarball, &String::from_utf8_lossy(&signature))
+}
+
+/// Failing to record the check only loses the "last checked" line in the notch.
+fn record_check(check: &Result<(String, semver::Version), String>) {
+    let Some(home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let record = notch_core::UpdateCheck {
+        checked_at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+        latest: check.as_ref().ok().map(|(_, version)| version.to_string()),
+        error: check.as_ref().err().cloned(),
+    };
+    let path = PathBuf::from(home).join(notch_core::UPDATE_CHECK_FILE);
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let json = serde_json::to_string(&record).expect("UpdateCheck always serializes");
+    let _ = std::fs::write(path, json);
 }
 
 /// Checks the signature first; nothing is unpacked or written before it passes.
