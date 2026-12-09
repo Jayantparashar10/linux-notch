@@ -10,7 +10,7 @@ mod stats;
 
 use std::sync::{Arc, Mutex};
 
-use notch_core::{BUS_NAME, Docker, Media, OBJECT_PATH, Palette, Snapshot, Stats};
+use notch_core::{BUS_NAME, CONTRACT, Docker, Media, OBJECT_PATH, Palette, Snapshot, Stats};
 use tokio::sync::watch;
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::object_server::SignalEmitter;
@@ -50,6 +50,7 @@ impl Control {
     fn get_snapshot(&self) -> String {
         let state = self.state.lock().unwrap();
         let snapshot = Snapshot {
+            contract: CONTRACT,
             panel_open: state.panel_open,
             ui: state.config.ui(),
             media: state.media.clone(),

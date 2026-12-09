@@ -276,3 +276,8 @@
   background-color: -st-accent-color;
   color: #fff;
 }
+
+.notch-notice {
+  padding: 8px 0;
+  text-align: center;
+}

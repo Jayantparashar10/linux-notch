@@ -1,7 +1,8 @@
 mod install;
+mod release;
 
-use std::io::{Read, Write};
-use std::path::Path;
+use std::io::{IsTerminal, Read, Write};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -9,7 +10,8 @@ use futures_util::StreamExt;
 use notch_core::{AgentsProxy, BUS_NAME, ControlProxy, OBJECT_PATH};
 use zbus::{Connection, MatchRule, MessageStream, message};
 
-const USAGE: &str = "usage: notchctl status | watch | hook <claude|codex> | install-hooks | glow test <claude|codex>";
+const USAGE: &str = "usage: notchctl status | watch | hook <claude|codex> | install-hooks | glow test <claude|codex>
+       notchctl install <linux-notch-x86_64-linux.tar.gz> | update | --version";
 const HOOK_TIMEOUT: Duration = Duration::from_secs(2);
 /// notchd ends a request after the configured timeout; this only guards against a stuck notchd.
 const APPROVAL_GUARD: Duration = Duration::from_secs(15 * 60);
@@ -23,6 +25,12 @@ async fn main() -> ExitCode {
         ["watch"] => watch().await,
         ["glow", "test", source @ ("claude" | "codex")] => glow_test(source).await,
         ["install-hooks"] => return install_hooks(),
+        ["--version"] => {
+            println!("notchctl {}", env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
+        ["install", tarball] => return report(install_file(Path::new(tarball))),
+        ["update"] => return report(update()),
         ["hook", source @ ("claude" | "codex")] => {
             hook(source).await;
             Ok(())
@@ -97,6 +105,173 @@ async fn glow_test(source: &str) -> zbus::Result<()> {
         tokio::time::sleep(Duration::from_secs(seconds)).await;
     }
     Ok(())
+}
+
+fn report(result: Result<(), String>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("notchctl: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Installs a downloaded release; its signature must be next to it as `<file>.minisig`.
+fn install_file(tarball: &Path) -> Result<(), String> {
+    let signature_path = PathBuf::from(format!("{}.minisig", tarball.display()));
+    let read = |path: &Path| std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()));
+    let signature = String::from_utf8_lossy(&read(&signature_path)?).into_owned();
+    install_release(&read(tarball)?, &signature)
+}
+
+/// Installs the newest GitHub release if it is newer than this notchctl.
+fn update() -> Result<(), String> {
+    let current =
+        semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("the crate version is valid");
+    let tag = release::latest_tag()?;
+    let latest = release::tag_version(&tag)
+        .ok_or_else(|| format!("release tag {tag:?} is not a version"))?;
+    if latest <= current {
+        println!("Linux Notch {current} is up to date.");
+        return Ok(());
+    }
+    println!("Updating Linux Notch {current} to {latest}.");
+    let tarball = release::download(&release::asset_url(&tag, release::ASSET))?;
+    let signature = release::download(&release::asset_url(
+        &tag,
+        &format!("{}.minisig", release::ASSET),
+    ))?;
+    install_release(&tarball, &String::from_utf8_lossy(&signature))
+}
+
+/// Checks the signature first; nothing is unpacked or written before it passes.
+fn install_release(tarball: &[u8], signature: &str) -> Result<(), String> {
+    release::verify(tarball, signature, &release::release_key())?;
+    let home = release::Home::new(&PathBuf::from(
+        std::env::var_os("HOME").ok_or("HOME is not set")?,
+    ));
+    let unpacked = std::env::temp_dir().join(format!("notchctl-install-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&unpacked);
+    let result = (|| {
+        let new = release::unpack(tarball, &unpacked)?;
+        if let Some(installed) = home.installed_version()
+            && new.version < installed
+        {
+            return Err(format!(
+                "{} is older than the installed {installed}; not installing it",
+                new.version
+            ));
+        }
+        release::place_files(&new, &home)?;
+        for command in release::activation_commands(&home) {
+            run(&command)?;
+        }
+        enable_extension(&home);
+        println!(
+            "Linux Notch {} is installed in {}.",
+            new.version,
+            home.bin.display()
+        );
+        Ok(())
+    })();
+    let _ = std::fs::remove_dir_all(&unpacked);
+    result?;
+
+    if home.extension_is_linked() {
+        println!("The extension folder links to a checkout, so the extension was left as it is.");
+    } else {
+        println!("Log out and back in to load the extension.");
+    }
+    if Path::new("/usr/bin/notchd").exists() {
+        println!(
+            "The linux-notch package is also installed; this install takes over. Remove the package with: sudo apt remove linux-notch"
+        );
+    }
+    Ok(())
+}
+
+fn run(command: &[String]) -> Result<(), String> {
+    let status = std::process::Command::new(&command[0])
+        .args(&command[1..])
+        .status()
+        .map_err(|e| format!("{}: {e}", command.join(" ")))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("`{}` failed ({status})", command.join(" ")))
+    }
+}
+
+fn gsettings(args: &[&str]) -> Option<String> {
+    let output = std::process::Command::new("gsettings")
+        .args(args)
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+/// Adds the extension to GNOME's enabled list, and offers to turn user extensions on when they
+/// are switched off. Problems here only print advice: the install itself has succeeded.
+fn enable_extension(home: &release::Home) {
+    if home.extension_is_linked() {
+        return;
+    }
+    let uuid = release::EXTENSION_UUID;
+    // The shell only knows a new extension after the next login, so write the list directly.
+    if let Some(list) = gsettings(&["get", "org.gnome.shell", "enabled-extensions"])
+        && !list.contains(uuid)
+    {
+        let names: Vec<&str> = list
+            .trim_start_matches("@as")
+            .trim()
+            .trim_matches(['[', ']'])
+            .split(',')
+            .map(|name| name.trim().trim_matches('\''))
+            .filter(|name| !name.is_empty())
+            .collect();
+        let new_list = names
+            .iter()
+            .chain([&uuid])
+            .map(|name| format!("'{name}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        if gsettings(&[
+            "set",
+            "org.gnome.shell",
+            "enabled-extensions",
+            &format!("[{new_list}]"),
+        ])
+        .is_none()
+        {
+            println!("Could not enable the extension; run: gnome-extensions enable {uuid}");
+        }
+    }
+
+    if gsettings(&["get", "org.gnome.shell", "disable-user-extensions"]).as_deref() != Some("true")
+    {
+        return;
+    }
+    println!("User extensions are switched off in GNOME, so the notch will not show.");
+    if std::io::stdin().is_terminal() {
+        print!(
+            "Switch user extensions on? This also starts the other extensions on your list. [y/N] "
+        );
+        let _ = std::io::stdout().flush();
+        let mut answer = String::new();
+        let _ = std::io::stdin().read_line(&mut answer);
+        if answer.trim().eq_ignore_ascii_case("y") {
+            gsettings(&["set", "org.gnome.shell", "disable-user-extensions", "false"]);
+            println!("User extensions are on.");
+            return;
+        }
+    }
+    println!(
+        "Turn them on with the Extensions app, or: gsettings set org.gnome.shell disable-user-extensions false"
+    );
 }
 
 fn install_hooks() -> ExitCode {

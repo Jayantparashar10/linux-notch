@@ -3,6 +3,8 @@ import Gio from 'gi://Gio';
 import {EventEmitter} from 'resource:///org/gnome/shell/misc/signals.js';
 
 const BUS_NAME = 'io.github.jayantparashar10.Notch';
+// Must equal notch_core::CONTRACT in the notchd this extension was built with.
+const CONTRACT = 1;
 const OBJECT_PATH = '/io/github/jayantparashar10/Notch';
 
 const CONTROL_XML = `
@@ -75,12 +77,14 @@ const DOCKER_XML = `
   </interface>
 </node>`;
 
-// Emits 'ui-changed', 'media-changed', 'palette-changed', 'stats-changed', 'agents-changed'
+// Emits 'compatible-changed' (false while notchd and this extension disagree on the contract),
+// 'ui-changed', 'media-changed', 'palette-changed', 'stats-changed', 'agents-changed'
 // and 'docker-changed' with the parsed JSON. All but 'ui-changed' get null when notchd stops.
 export class NotchService extends EventEmitter {
     constructor() {
         super();
         this._panelOpen = false;
+        this._compatible = true;
         this._control = null;
         this._media = null;
         this._stats = null;
@@ -106,18 +110,17 @@ export class NotchService extends EventEmitter {
             this._stats = stats;
             this._agents = agents;
             this._docker = docker;
-            this._configChangedId = control.connectSignal('ConfigChanged',
-                (proxy, sender, [json]) => this.emit('ui-changed', JSON.parse(json)));
-            this._mediaChangedId = media.connectSignal('MediaChanged',
-                (proxy, sender, [json]) => this.emit('media-changed', JSON.parse(json)));
-            this._paletteChangedId = media.connectSignal('PaletteChanged',
-                (proxy, sender, [json]) => this.emit('palette-changed', JSON.parse(json)));
-            this._statsUpdatedId = stats.connectSignal('StatsUpdated',
-                (proxy, sender, [json]) => this.emit('stats-changed', JSON.parse(json)));
-            this._agentsChangedId = agents.connectSignal('AgentsChanged',
-                (proxy, sender, [json]) => this.emit('agents-changed', JSON.parse(json)));
-            this._containersChangedId = docker.connectSignal('ContainersChanged',
-                (proxy, sender, [json]) => this.emit('docker-changed', JSON.parse(json)));
+            // Data from a notchd built for a different contract is not passed on.
+            const relay = (proxy, signal, event) => proxy.connectSignal(signal, (p, sender, [json]) => {
+                if (this._compatible)
+                    this.emit(event, JSON.parse(json));
+            });
+            this._configChangedId = relay(control, 'ConfigChanged', 'ui-changed');
+            this._mediaChangedId = relay(media, 'MediaChanged', 'media-changed');
+            this._paletteChangedId = relay(media, 'PaletteChanged', 'palette-changed');
+            this._statsUpdatedId = relay(stats, 'StatsUpdated', 'stats-changed');
+            this._agentsChangedId = relay(agents, 'AgentsChanged', 'agents-changed');
+            this._containersChangedId = relay(docker, 'ContainersChanged', 'docker-changed');
             // notchd started or restarted: send it our state and read its state.
             control.connectObject('notify::g-name-owner', () => this._sync(), this);
             this._sync();
@@ -176,6 +179,13 @@ export class NotchService extends EventEmitter {
         try {
             const [json] = await this._control.GetSnapshotAsync();
             const snapshot = JSON.parse(json);
+            const compatible = snapshot.contract === CONTRACT;
+            if (compatible !== this._compatible) {
+                this._compatible = compatible;
+                this.emit('compatible-changed', compatible);
+            }
+            if (!compatible)
+                return;
             this.emit('ui-changed', snapshot.ui);
             this.emit('media-changed', snapshot.media);
             this.emit('palette-changed', snapshot.palette);

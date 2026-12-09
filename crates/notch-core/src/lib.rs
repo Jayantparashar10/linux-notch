@@ -6,9 +6,15 @@ use zbus::proxy;
 pub const BUS_NAME: &str = "io.github.jayantparashar10.Notch";
 pub const OBJECT_PATH: &str = "/io/github/jayantparashar10/Notch";
 
+/// Raised whenever a JSON shape or D-Bus method changes. The extension compares it with its own
+/// copy (`CONTRACT` in dbus.js) and waits for the next login when they differ, which happens
+/// between an update and that login.
+pub const CONTRACT: u32 = 1;
+
 /// Returned as JSON by `Control.GetSnapshot`.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Snapshot {
+    pub contract: u32,
     pub panel_open: bool,
     pub ui: Ui,
     pub media: Option<Media>,

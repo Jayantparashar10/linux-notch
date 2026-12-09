@@ -31,28 +31,32 @@ Docker: your containers with their CPU use, and start, stop and restart buttons.
 
 ## Install
 
-Build the package and the extension:
+```sh
+curl -fsSL https://raw.githubusercontent.com/Jayantparashar10/linux-notch/main/install.sh | sh
+```
+
+This downloads the latest release, checks its signature and installs everything in your home folder: `notchd` and `notchctl` in `~/.local/bin`, the service and a daily update timer in `~/.config/systemd/user`, and the extension. No root is needed. If GNOME's user extensions are switched off, it asks before switching them on. Then log out and back in; GNOME on Wayland only loads new extensions at login.
+
+`notchctl status` checks that the service is running.
+
+### Updates
+
+Once a day, `notch-update.timer` runs `notchctl update`. It asks GitHub for the latest release and, if it is newer, downloads it, checks its signature against the key built into `notchctl` and installs it. The service restarts at once; a new extension loads at your next login, and until then the notch asks you to log out and back in. A release that is not signed with the Linux Notch key is refused, and nothing is changed.
+
+Update now with `notchctl update`. Turn automatic updates off with `systemctl --user disable --now notch-update.timer`.
+
+### Building from source
 
 ```sh
 ./packaging/build-deb.sh
+sudo apt install ./dist/linux-notch_*_amd64.deb
+systemctl --user enable --now notchd
 gnome-extensions pack extension/notch@jayantparashar10.github.io --force --out-dir=dist \
     --extra-source=dbus.js --extra-source=notch.js --extra-source=glow.js --extra-source=widgets
-```
-
-Install the service and start it now and at every login:
-
-```sh
-sudo apt install ./dist/linux-notch_0.1.0_amd64.deb
-systemctl --user enable --now notchd
-notchctl status
-```
-
-Install the extension, then log out and back in (GNOME on Wayland only finds new extensions at login), and enable it:
-
-```sh
 gnome-extensions install dist/notch@jayantparashar10.github.io.shell-extension.zip
-gnome-extensions enable notch@jayantparashar10.github.io
 ```
+
+The package does not update itself; use one or the other.
 
 ## Connect Claude Code and Codex
 
@@ -85,10 +89,12 @@ You can choose which widgets appear and in what order, the glow colours and spee
 | `notchctl glow test claude` | Plays a short fake session (working, needs approval, finished) to check the glow; `codex` works too |
 | `notchctl install-hooks` | Connects Claude Code and Codex, as above |
 | `notchctl hook claude` | What the hooks run; reads the hook's JSON on stdin |
+| `notchctl update` | Installs the latest release if it is newer |
+| `notchctl install <file>` | Installs a downloaded release (its `.minisig` must be next to it) |
 
 ## Privacy
 
-Everything stays on your computer. `notchd` downloads artwork only when a player gives an `https://` address for it, and only that image; plain `http://` is refused. Artwork is kept in `$XDG_RUNTIME_DIR/notch/art`, which is cleared when you log out. The bars next to the media controls are animated, not taken from your audio, so nothing is recorded. Agent hooks pass the event to `notchd` on the session bus and nowhere else.
+Everything stays on your computer. `notchd` downloads artwork only when a player gives an `https://` address for it, and only that image; plain `http://` is refused. Artwork is kept in `$XDG_RUNTIME_DIR/notch/art`, which is cleared when you log out. The bars next to the media controls are animated, not taken from your audio, so nothing is recorded. Agent hooks pass the event to `notchd` on the session bus and nowhere else. Once a day the update timer asks GitHub for the latest release; no information about you or your computer is sent.
 
 ## Known limits
 
@@ -127,6 +133,10 @@ gjs -m dev/nested-input.js hovertest 20  # opens and closes the notch 20 times
 ```
 
 Extension changes need a restart of the nested shell. `dev/fake-player.js` provides a scripted media player for tests.
+
+## Making a release
+
+`packaging/release.sh` runs the tests, builds `dist/linux-notch-x86_64-linux.tar.gz` and signs it with the release key (minisign asks for its password). Publish it as a GitHub release named after the version, for example `v0.2.0`, with the tarball and its `.minisig`. Installed copies pick it up within a day.
 
 ## Licence
 

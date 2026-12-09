@@ -11,3 +11,8 @@ zbus = { workspace = true, features = ["proxy"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 toml_edit = "0.25"
 futures-util = { version = "0.3", default-features = false }
+flate2 = "1"
+minisign-verify = "0.3"
+semver = "1"
+tar = "0.4"
+ureq = "3"

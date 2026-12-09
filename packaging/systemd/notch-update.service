@@ -1,0 +1,7 @@
+[Unit]
+Description=Linux Notch update check
+Documentation=https://github.com/Jayantparashar10/linux-notch
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/notchctl update

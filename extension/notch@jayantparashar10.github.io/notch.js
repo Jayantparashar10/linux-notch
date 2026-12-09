@@ -38,8 +38,13 @@ export class Notch extends EventEmitter {
         });
         this._panel.add_child(this._content);
         this._widgets = widgets;
+        this._order = Object.keys(widgets);
         for (const widget of Object.values(widgets))
             this._content.add_child(widget);
+        this._notice = new St.Label({
+            style_class: 'notch-notice',
+            text: 'Notch was updated: log out and back in to finish.\nIf this stays, run notchctl update.',
+        });
         // Below the top bar, so the panel slides out from behind it.
         Main.layoutManager.addChrome(this._panel);
         Main.layoutManager.uiGroup.set_child_below_sibling(this._panel, Main.layoutManager.panelBox);
@@ -59,6 +64,7 @@ export class Notch extends EventEmitter {
         service.connectObject(
             'palette-changed', (s, palette) => this._setPalette(palette),
             'ui-changed', (s, ui) => this._setOrder(ui.widget_order),
+            'compatible-changed', (s, compatible) => this._setCompatible(compatible),
             'agents-changed', (s, agents) => {
                 this._pinned = (agents?.approvals.length ?? 0) > 0;
                 this._onHoverChanged();
@@ -77,10 +83,20 @@ export class Notch extends EventEmitter {
 
     // Shows the named widgets in this order; the others are taken out of the panel.
     _setOrder(order) {
+        this._order = order;
         this._content.remove_all_children();
         for (const name of order) {
             if (this._widgets[name])
                 this._content.add_child(this._widgets[name]);
+        }
+    }
+
+    _setCompatible(compatible) {
+        if (compatible) {
+            this._setOrder(this._order);
+        } else {
+            this._content.remove_all_children();
+            this._content.add_child(this._notice);
         }
     }
 
@@ -185,6 +201,7 @@ export class Notch extends EventEmitter {
         // Widgets left out of the order are not in the panel, so destroy each one.
         for (const widget of Object.values(this._widgets))
             widget.destroy();
+        this._notice.destroy();
         this._panel.destroy();
     }
 }
