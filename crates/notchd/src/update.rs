@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use notch_core::{UPDATE_CHECK_FILE, UpdateCheck, UpdateStatus};
+use notch_core::{OBJECT_PATH, UPDATE_CHECK_FILE, UpdateCheck, UpdateStatus};
 use semver::Version;
 use tokio::process::Command;
 use zbus::object_server::SignalEmitter;
-use zbus::{fdo, interface};
+use zbus::{Connection, fdo, interface};
 
 const TIMER: &str = "notch-update.timer";
 const PACKAGE_MESSAGE: &str = "Installed from the linux-notch package; update it with apt";
@@ -48,16 +48,28 @@ impl UpdateIface {
     }
 
     /// Runs in the notch-update unit, not here: installing restarts notchd, which would
-    /// stop anything it had started itself.
+    /// stop anything it had started itself. The call returns at once, because that restart
+    /// would cut off its reply; an install that ends without one is reported by UpdateChanged.
     async fn install_now(
         &self,
+        #[zbus(connection)] connection: &Connection,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
     ) -> fdo::Result<()> {
         user_install()?;
-        self.while_busy("installing", &emitter, async {
+        self.claim("installing")?;
+        self.emit(&emitter).await?;
+        let connection = connection.clone();
+        tokio::spawn(async move {
             let _ = run("systemctl", &["--user", "start", "notch-update.service"]).await;
-        })
-        .await
+            let server = connection.object_server();
+            let Ok(iface) = server.interface::<_, UpdateIface>(OBJECT_PATH).await else {
+                return;
+            };
+            let update = iface.get().await;
+            *update.busy.lock().unwrap() = None;
+            let _ = update.emit(iface.signal_emitter()).await;
+        });
+        Ok(())
     }
 
     #[zbus(signal)]
@@ -89,19 +101,22 @@ impl UpdateIface {
         Ok(Self::update_changed(emitter, &json).await?)
     }
 
+    fn claim(&self, what: &str) -> fdo::Result<()> {
+        let mut busy = self.busy.lock().unwrap();
+        if let Some(running) = busy.as_deref() {
+            return Err(fdo::Error::Failed(format!("already {running}")));
+        }
+        *busy = Some(what.to_owned());
+        Ok(())
+    }
+
     async fn while_busy(
         &self,
         what: &str,
         emitter: &SignalEmitter<'_>,
         work: impl Future<Output = ()>,
     ) -> fdo::Result<()> {
-        {
-            let mut busy = self.busy.lock().unwrap();
-            if let Some(running) = busy.as_deref() {
-                return Err(fdo::Error::Failed(format!("already {running}")));
-            }
-            *busy = Some(what.to_owned());
-        }
+        self.claim(what)?;
         self.emit(emitter).await?;
         work.await;
         *self.busy.lock().unwrap() = None;

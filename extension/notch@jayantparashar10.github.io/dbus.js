@@ -232,6 +232,7 @@ export class NotchService extends EventEmitter {
             this.emit('stats-changed', null);
             this.emit('agents-changed', null);
             this.emit('docker-changed', null);
+            this.emit('update-changed', null);
             return;
         }
         this.setPanelOpen(this._panelOpen);
@@ -251,6 +252,7 @@ export class NotchService extends EventEmitter {
             this.emit('stats-changed', snapshot.stats);
             this.emit('agents-changed', snapshot.agents);
             this.emit('docker-changed', snapshot.docker);
+            this.emit('update-changed', await this.getUpdateStatus());
         } catch {
             // notchd went away between the owner change and the call; the next owner change syncs.
         }
