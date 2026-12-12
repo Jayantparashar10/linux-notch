@@ -58,13 +58,9 @@ class SettingsView extends St.BoxLayout {
             x_expand: true,
         });
         page.add_child(new St.Label({style_class: 'notch-settings-title', text: 'Linux Notch'}));
-        page.add_child(new St.Label({
-            text: `Notch display ${this._metadata['version-name'] ?? ''}`,
-            opacity: 200,
-        }));
-        this._serviceVersion = new St.Label({opacity: 200});
-        page.add_child(this._serviceVersion);
-        this._restartNote = new St.Label({text: 'Log out and back in to finish updating the display.', visible: false});
+        this._version = new St.Label({opacity: 200});
+        page.add_child(this._version);
+        this._restartNote = new St.Label({text: 'Log out and back in to finish updating.', visible: false});
         page.add_child(this._restartNote);
 
         const link = new St.Button({
@@ -130,13 +126,13 @@ class SettingsView extends St.BoxLayout {
 
     _show(status) {
         if (!status) {
-            this._serviceVersion.text = 'The notch service is not running';
+            this._version.text = 'The notch service is not running';
             this._automaticRow.hide();
             this._buttons.hide();
             this._state.text = '';
             return;
         }
-        this._serviceVersion.text = `Notch service ${status.version}`;
+        this._version.text = `Version ${status.version}`;
         this._restartNote.visible = status.version !== this._metadata['version-name'];
 
         const managed = status.automatic === null;
